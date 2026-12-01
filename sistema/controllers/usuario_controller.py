@@ -46,6 +46,11 @@ def editar_usuario(request, usuario_id):
                 "El nombre no puede superar los 100 caracteres."
             )
 
+        if len(email) > 254:
+            return mostrar_error(
+                "El correo electrónico es demasiado largo."
+            )
+
         try:
             validate_email(email)
         except ValidationError:
@@ -53,7 +58,7 @@ def editar_usuario(request, usuario_id):
                 "Ingresá un correo electrónico válido."
             )
 
-        roles_validos = ["admin", "tecnico", "usuario"]
+        roles_validos = [rol[0] for rol in Usuario.ROLES]
 
         if role not in roles_validos:
             return mostrar_error(
