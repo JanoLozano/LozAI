@@ -90,3 +90,33 @@ class OllamaProvider:
             "messages": messages,
             "tools": tools
         }
+    
+    def continuar_con_tool(self, messages, tools, resultados):
+
+        for nombre_tool, resultado in resultados:
+            messages.append({
+                "role": "tool",
+                "tool_name": nombre_tool,
+                "content": str(resultado)
+            })
+
+        payload = {
+            "model": self.modelo,
+            "messages": messages,
+            "tools": tools,
+            "stream": False
+        }
+
+        response = requests.post(
+            self.url,
+            json=payload,
+            timeout=120
+        )
+
+        response.raise_for_status()
+
+        message = response.json()["message"]
+
+        messages.append(message)
+
+        return message
