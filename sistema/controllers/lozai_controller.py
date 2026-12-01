@@ -67,7 +67,6 @@ def chat_lozai(request, maquina_id):
         }
     )
 
-
 @requiere_roles(["tecnico"])
 def enviar_mensaje_lozai(request, maquina_id):
 
@@ -75,17 +74,6 @@ def enviar_mensaje_lozai(request, maquina_id):
         return JsonResponse(
             {"error": "Método no permitido."},
             status=405
-        )
-
-    maquina = get_object_or_404(
-        Maquina,
-        id=maquina_id
-    )
-
-    if not maquina.activo:
-        return JsonResponse(
-            {"error": "La máquina está deshabilitada."},
-            status=403
         )
 
     mensaje = request.POST.get("mensaje", "").strip()
@@ -96,32 +84,45 @@ def enviar_mensaje_lozai(request, maquina_id):
             status=400
         )
 
-    maquina, usuario, sesion = obtener_contexto_chat(
-        request,
-        maquina_id
-    )
+    with transaction.atomic():
 
-    mensajes_anteriores = list(
-        MensajeSesion.objects.filter(
-            sesion=sesion
-        ).order_by("-fecha", "-id")[:12]
-    )
+        maquina = get_object_or_404(
+            Maquina.objects.select_for_update(),
+            id=maquina_id
+        )
 
-    mensajes_anteriores.reverse()
+        if not maquina.activo:
+            return JsonResponse(
+                {"error": "La máquina está deshabilitada."},
+                status=403
+            )
 
-    historial = [
-        {
-            "role": "user" if item.emisor == "tecnico" else "assistant",
-            "content": item.contenido
-        }
-        for item in mensajes_anteriores
-    ]
+        maquina, usuario, sesion = obtener_contexto_chat(
+            request,
+            maquina_id
+        )
 
-    MensajeSesion.objects.create(
-        sesion=sesion,
-        emisor="tecnico",
-        contenido=mensaje
-    )
+        mensajes_anteriores = list(
+            MensajeSesion.objects.filter(
+                sesion=sesion
+            ).order_by("-fecha", "-id")[:12]
+        )
+
+        mensajes_anteriores.reverse()
+
+        historial = [
+            {
+                "role": "user" if item.emisor == "tecnico" else "assistant",
+                "content": item.contenido
+            }
+            for item in mensajes_anteriores
+        ]
+
+        MensajeSesion.objects.create(
+            sesion=sesion,
+            emisor="tecnico",
+            contenido=mensaje
+        )
 
     try:
         service = LozAIService()
@@ -144,8 +145,9 @@ def enviar_mensaje_lozai(request, maquina_id):
             },
             status=503
         )
-    
+
     with transaction.atomic():
+
         maquina_actual = Maquina.objects.select_for_update().get(
             id=maquina_id
         )
