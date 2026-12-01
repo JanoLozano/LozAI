@@ -59,7 +59,7 @@ def crear_maquina(request):
                 "error": "Ingresá una dirección IP válida."
             })
 
-        if estado not in ["activa", "inactiva"]:
+        if estado not in [valor for valor, etiqueta in Maquina.ESTADOS]:
             return render(request, template, {
                 "error": "El estado seleccionado no es válido."
             })
@@ -133,7 +133,7 @@ def editar_maquina(request, maquina_id):
             return render(request, template, contexto)
 
         # Validar estado
-        if estado not in ["activa", "inactiva"]:
+        if estado not in [estado[0] for estado in Maquina.ESTADOS]:
             contexto["error"] = (
                 "El estado seleccionado no es válido."
             )
