@@ -15,61 +15,52 @@ def listar_tickets(request):
     })
 
 def crear_ticket(request):
-    redireccion = validar_roles(request, ["usuario", "tecnico"])
+    redireccion = validar_roles(request, ["usuario"])
+
     if redireccion is not None:
         return redireccion
 
-    rol = request.session.get("usuario_rol")
-    usuario_logueado_id = request.session.get("usuario_id")
+    usuario_id = request.session.get("usuario_id")
 
-    template = (
-        "usuario/tickets.html"
-        if rol == "usuario"
-        else "tecnico/tickets.html"
+    usuario = get_object_or_404(
+        Usuario,
+        id=usuario_id,
+        activo=True
     )
 
-    usuarios = Usuario.objects.filter(activo=True)
-    maquinas = Maquina.objects.filter(activo=True)
+    template = "usuario/tickets.html"
+
+    maquinas = Maquina.objects.filter(
+        activo=True
+    ).order_by("nombre")
 
     contexto = {
-        "usuarios": usuarios,
-        "maquinas": maquinas,
-        "rol": rol,
+        "maquinas": maquinas
     }
 
     if request.method == "POST":
         titulo = request.POST.get("titulo", "").strip()
         descripcion = request.POST.get("descripcion", "").strip()
-        maquina_id = request.POST.get("maquina")
-
-        if rol == "tecnico":
-            usuario_id = request.POST.get("usuario")
-        else:
-            usuario_id = usuario_logueado_id
+        maquina_id = request.POST.get("maquina", "").strip()
 
         if not titulo or not descripcion or not maquina_id:
             contexto["error"] = "Todos los campos son obligatorios."
             return render(request, template, contexto)
 
-        usuario = Usuario.objects.filter(
-            id=usuario_id,
-            activo=True
-        ).first()
+        if len(titulo) > 200:
+            contexto["error"] = (
+                "El título no puede superar los 200 caracteres."
+            )
+            return render(request, template, contexto)
 
         maquina = Maquina.objects.filter(
             id=maquina_id,
             activo=True
-        ).first()
+        ).first() if maquina_id.isdigit() else None
 
-        if usuario is None or maquina is None:
+        if maquina is None:
             contexto["error"] = (
-                "El usuario o la máquina seleccionada no es válida."
-            )
-            return render(request, template, contexto)
-
-        if len(titulo) > 200:
-            contexto["error"] = (
-                "El título no puede superar los 200 caracteres."
+                "La máquina seleccionada no es válida."
             )
             return render(request, template, contexto)
 
@@ -81,13 +72,10 @@ def crear_ticket(request):
             estado="pendiente"
         )
 
-        if rol == "usuario":
-            return redirect(
-                "mis_tickets_usuario",
-                usuario_id=usuario.id
-            )
-
-        return redirect("listar_tickets")
+        return redirect(
+            "mis_tickets_usuario",
+            usuario_id=usuario.id
+        )
 
     return render(request, template, contexto)
 

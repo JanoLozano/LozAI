@@ -174,24 +174,31 @@ def enviar_mensaje_lozai(request, maquina_id):
         "proveedor": service.ultimo_proveedor
     })
 
-
 @requiere_roles(["tecnico"])
 @require_POST
 def cerrar_sesion_lozai(request, maquina_id):
-    maquina = get_object_or_404(
-        Maquina,
-        id=maquina_id
-    )
+    with transaction.atomic():
+        maquina = get_object_or_404(
+            Maquina.objects.select_for_update(),
+            id=maquina_id
+        )
 
-    sesiones = Sesion.objects.filter(
-        usuario_id=request.session.get("usuario_id"),
-        maquina=maquina,
-        fecha_fin__isnull=True
-    )
+        sesiones = list(
+            Sesion.objects.select_for_update().filter(
+                usuario_id=request.session.get("usuario_id"),
+                maquina=maquina,
+                fecha_fin__isnull=True
+            ).order_by("id")
+        )
 
-    sesiones.update(
-        fecha_fin=timezone.now()
-    )
+        if sesiones:
+            fecha_cierre = timezone.now()
+
+            Sesion.objects.filter(
+                id__in=[sesion.id for sesion in sesiones]
+            ).update(
+                fecha_fin=fecha_cierre
+            )
 
     messages.success(
         request,

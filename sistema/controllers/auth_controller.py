@@ -1,17 +1,11 @@
-
 from django.shortcuts import render, redirect
-from django.contrib.auth.hashers import (
-    make_password,
-    check_password,
-    identify_hasher,
-)
+from django.contrib.auth.hashers import (make_password,check_password,identify_hasher,)
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.utils.crypto import constant_time_compare
-
+from django.views.decorators.http import require_POST
 from sistema.models import Usuario
-
 
 def verificar_password(usuario, password):
     try:
@@ -29,7 +23,6 @@ def verificar_password(usuario, password):
         return True
 
     return False
-
 
 def login_view(request):
     if request.method == "POST":
@@ -56,11 +49,10 @@ def login_view(request):
 
     return render(request, "login.html")
 
-
+@require_POST
 def logout_view(request):
     request.session.flush()
     return redirect("login")
-
 
 def register_view(request):
     if request.method == "POST":
