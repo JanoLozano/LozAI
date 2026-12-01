@@ -53,10 +53,18 @@ def crear_ticket(request):
             )
             return render(request, template, contexto)
 
-        maquina = Maquina.objects.filter(
-            id=maquina_id,
-            activo=True
-        ).first() if maquina_id.isdigit() else None
+        try:
+            maquina_id = int(maquina_id)
+        except ValueError:
+            maquina_id = None
+
+        maquina = None
+
+        if maquina_id is not None and maquina_id > 0:
+            maquina = Maquina.objects.filter(
+                id=maquina_id,
+                activo=True
+            ).first()
 
         if maquina is None:
             contexto["error"] = (
