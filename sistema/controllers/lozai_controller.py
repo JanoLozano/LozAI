@@ -34,27 +34,28 @@ def obtener_contexto_chat(request, maquina_id):
 @requiere_roles(["tecnico"])
 def chat_lozai(request, maquina_id):
 
-    maquina = get_object_or_404(
-        Maquina,
-        id=maquina_id
-    )
-    
-    if not maquina.activo:
-        messages.warning(
-            request,
-            f"La máquina '{maquina.nombre}' está deshabilitada. "
-            "No es posible acceder a su chat."
+    with transaction.atomic():
+        maquina = get_object_or_404(
+            Maquina.objects.select_for_update(),
+            id=maquina_id
         )
-        return redirect("listar_maquinas")
 
-    maquina, usuario, sesion = obtener_contexto_chat(
-        request,
-        maquina_id
-    )
+        if not maquina.activo:
+            messages.warning(
+                request,
+                f"La máquina '{maquina.nombre}' está deshabilitada. "
+                "No es posible acceder a su chat."
+            )
+            return redirect("listar_maquinas")
+
+        maquina, usuario, sesion = obtener_contexto_chat(
+            request,
+            maquina_id
+        )
 
     mensajes = MensajeSesion.objects.filter(
         sesion=sesion
-    ).order_by("fecha")
+    ).order_by("fecha", "id")
 
     return render(
         request,
