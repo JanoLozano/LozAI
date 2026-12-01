@@ -3,26 +3,11 @@ from django.contrib.auth.hashers import (make_password,check_password,identify_h
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.utils.crypto import constant_time_compare
 from django.views.decorators.http import require_POST
 from sistema.models import Usuario
 
 def verificar_password(usuario, password):
-    try:
-        identify_hasher(usuario.password)
-        password_con_hash = True
-    except ValueError:
-        password_con_hash = False
-
-    if password_con_hash:
-        return check_password(password, usuario.password)
-
-    if constant_time_compare(password, usuario.password):
-        usuario.password = make_password(password)
-        usuario.save(update_fields=["password"])
-        return True
-
-    return False
+    return check_password(password, usuario.password)
 
 def login_view(request):
     if request.method == "POST":
