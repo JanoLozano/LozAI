@@ -6,6 +6,7 @@ from django.core.validators import validate_email
 from django.views.decorators.http import require_POST
 from sistema.models import Usuario
 from django.db import IntegrityError
+from django.middleware.csrf import rotate_token
 
 def verificar_password(usuario, password):
     return check_password(password, usuario.password)
@@ -15,13 +16,22 @@ def login_view(request):
         email = request.POST.get("email", "").strip().lower()
         password = request.POST.get("password", "")
 
+        if not email or not password:
+            return render(request, "login.html", {
+                "error": "Todos los campos son obligatorios."
+            })
+
         usuario = Usuario.objects.filter(
             email__iexact=email,
             activo=True
         ).first()
 
-        if usuario and verificar_password(usuario, password):
+        if usuario is None:
+            make_password(password)
+
+        elif verificar_password(usuario, password):
             request.session.flush()
+            rotate_token(request)
 
             request.session["usuario_id"] = usuario.id
             request.session["usuario_nombre"] = usuario.nombre
