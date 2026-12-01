@@ -112,11 +112,7 @@ def cambiar_estado_ticket(request, ticket_id):
     if redireccion is not None:
         return redireccion
 
-    estados_validos = [
-        "pendiente",
-        "en_proceso",
-        "completada"
-    ]
+    estados_validos = [valor for valor, _ in Solicitud.ESTADOS]
 
     nuevo_estado = request.POST.get("estado", "").strip()
     comentario = request.POST.get("seguimiento", "").strip()
