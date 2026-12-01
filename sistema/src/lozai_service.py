@@ -84,24 +84,42 @@ class LozAIService:
         messages = respuesta_modelo["messages"]
         tools = respuesta_modelo["tools"]
 
-        tool_calls = message.get("tool_calls", [])
+        herramientas_ejecutadas = set()
 
-        if not tool_calls:
-            return message.get("content", "")
+        for _ in range(2):
 
-        for tool_call in tool_calls:
-            nombre_tool = tool_call["function"]["name"]
+            tool_calls = message.get("tool_calls") or []
 
-            resultado = self.tool_executor.ejecutar(
-                nombre_tool,
-                maquina
-            )
+            if not tool_calls:
+                return message.get("content", "").strip()
+
+            resultados = []
+
+            for tool_call in tool_calls:
+                nombre_tool = tool_call["function"]["name"]
+
+                if nombre_tool in herramientas_ejecutadas:
+                    resultado = "La herramienta ya fue ejecutada."
+
+                else:
+                    resultado = self.tool_executor.ejecutar(
+                        nombre_tool,
+                        maquina
+                    )
+
+                    herramientas_ejecutadas.add(nombre_tool)
+
+                resultados.append((nombre_tool, resultado))
 
             message = self.ollama_provider.continuar_con_tool(
                 messages=messages,
                 tools=tools,
-                nombre_tool=nombre_tool,
-                resultado=resultado
+                resultados=resultados
             )
 
-        return message.get("content", "")
+        if message.get("tool_calls"):
+            raise ValueError(
+                "Qwen superó el límite de llamadas a herramientas."
+            )
+
+        return message.get("content", "").strip()
