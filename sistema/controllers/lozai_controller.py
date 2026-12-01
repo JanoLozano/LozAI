@@ -254,4 +254,3 @@ def historial_sesiones_lozai(request, maquina_id):
             "mensajes": mensajes
         }
     )
-    )
