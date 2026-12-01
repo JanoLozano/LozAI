@@ -9,9 +9,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.db import transaction
 
+@transaction.atomic
 def obtener_contexto_chat(request, maquina_id):
     maquina = get_object_or_404(
-        Maquina,
+        Maquina.objects.select_for_update(),
         id=maquina_id,
         activo=True
     )
@@ -29,8 +30,6 @@ def obtener_contexto_chat(request, maquina_id):
     )
 
     return maquina, usuario, sesion
-
-# Vista para mostrar la interfaz de chat con LozAI
 
 @requiere_roles(["tecnico"])
 def chat_lozai(request, maquina_id):
