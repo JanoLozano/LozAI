@@ -1,10 +1,11 @@
 from django.shortcuts import render, redirect
-from django.contrib.auth.hashers import (make_password,check_password,identify_hasher,)
+from django.contrib.auth.hashers import make_password, check_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.views.decorators.http import require_POST
 from sistema.models import Usuario
+from django.db import IntegrityError
 
 def verificar_password(usuario, password):
     return check_password(password, usuario.password)
@@ -51,14 +52,31 @@ def register_view(request):
                 "error": "Todos los campos son obligatorios."
             })
 
+        if len(nombre) > 100:
+            return render(request, "register.html", {
+                "error": "El nombre no puede superar los 100 caracteres."
+            })
+
+        if len(email) > 254:
+            return render(request, "register.html", {
+                "error": "El correo electrónico es demasiado largo."
+            })
+
         if password != confirmar:
             return render(request, "register.html", {
                 "error": "Las contraseñas no coinciden."
             })
 
+        usuario = Usuario(
+            nombre=nombre,
+            email=email,
+            role="usuario",
+            activo=True
+        )
+
         try:
             validate_email(email)
-            validate_password(password)
+            validate_password(password, user=usuario)
         except ValidationError as error:
             return render(request, "register.html", {
                 "error": " ".join(error.messages)
@@ -69,13 +87,14 @@ def register_view(request):
                 "error": "Ya existe un usuario con ese correo."
             })
 
-        Usuario.objects.create(
-            nombre=nombre,
-            email=email,
-            password=make_password(password),
-            role="usuario",
-            activo=True
-        )
+        usuario.password = make_password(password)
+
+        try:
+            usuario.save(force_insert=True)
+        except IntegrityError:
+            return render(request, "register.html", {
+                "error": "No se pudo registrar el usuario."
+            })
 
         return redirect("login")
 
