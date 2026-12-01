@@ -1,4 +1,4 @@
-from django.http import JsonResponse
+from django.http import JsonResponse, Http404
 from django.shortcuts import render, get_object_or_404
 from django.contrib import messages
 from django.shortcuts import redirect
@@ -230,6 +230,11 @@ def historial_sesiones_lozai(request, maquina_id):
     sesion_id = request.GET.get("sesion")
 
     if sesion_id:
+        try:
+            sesion_id = int(sesion_id)
+        except ValueError:
+            raise Http404("La sesión no es válida.")
+
         sesion_seleccionada = get_object_or_404(
             sesiones,
             id=sesion_id
@@ -248,4 +253,5 @@ def historial_sesiones_lozai(request, maquina_id):
             "sesion_seleccionada": sesion_seleccionada,
             "mensajes": mensajes
         }
+    )
     )
