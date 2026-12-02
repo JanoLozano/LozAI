@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 {% load static %}
 
@@ -15,13 +16,21 @@
 <div class="chat-container">
 
     <aside class="machine-info">
-        <span class="machine-icon"><i class="bi bi-pc-display"></i></span>
+
+        <span class="machine-icon">
+            <i class="bi bi-pc-display"></i>
+        </span>
+
         <h2>{{ maquina.nombre }}</h2>
+
         <p><strong>IP:</strong> {{ maquina.ip }}</p>
         <p><strong>Estado:</strong> {{ maquina.get_estado_display }}</p>
 
         {% if maquina.ultima_revision %}
-            <p><strong>Ultima revision:</strong> {{ maquina.ultima_revision|date:"d/m/Y H:i" }}</p>
+            <p>
+                <strong>Ultima revision:</strong>
+                {{ maquina.ultima_revision|date:"d/m/Y H:i" }}
+            </p>
         {% endif %}
 
         <div class="help-box">
@@ -32,29 +41,41 @@
         </div>
 
         <a href="{% url 'listar_maquinas' %}" class="back-link">
-            <i class="bi bi-arrow-left"></i> Volver a maquinas
+            <i class="bi bi-arrow-left"></i>
+            Volver a maquinas
         </a>
+
         <a href="{% url 'historial_sesiones_lozai' maquina.id %}" class="back-link">
             <i class="bi bi-clock-history"></i>
             Ver historial de conversaciones
         </a>
+
         <form method="post"
-            action="{% url 'cerrar_sesion_lozai' maquina.id %}">
+              action="{% url 'cerrar_sesion_lozai' maquina.id %}">
+
             {% csrf_token %}
 
             <button type="submit"
                     class="btn btn-outline-danger mt-3 w-100"
                     onclick="return confirm('¿Finalizar esta sesión de LozAI?');">
+
                 <i class="bi bi-x-circle"></i>
                 Finalizar sesión
+
             </button>
+
         </form>
+
     </aside>
 
     <section class="chat-panel">
+
         <div class="messages">
+
             {% for mensaje in mensajes %}
+
                 <div class="message {% if mensaje.emisor == 'tecnico' %}message-user{% else %}message-ai{% endif %}">
+
                     <strong>
                         {% if mensaje.emisor == "tecnico" %}
                             Tecnico
@@ -62,32 +83,123 @@
                             LozAI
                         {% endif %}
                     </strong>
+
                     <p>{{ mensaje.contenido|linebreaksbr }}</p>
+
                     <small>{{ mensaje.fecha|date:"d/m/Y H:i" }}</small>
+
                 </div>
+
             {% empty %}
+
                 <div class="empty-chat">
                     <i class="bi bi-robot"></i>
                     <h2>Inicia una consulta</h2>
                     <p>Escribe un mensaje sobre la maquina seleccionada.</p>
                 </div>
+
             {% endfor %}
+
         </div>
 
-        <form method="post" class="chat-form" data-url="{% url 'enviar_mensaje_lozai' maquina.id %}">
+        <section
+            id="autorizacion-panel"
+            class="autorizacion-panel"
+            data-url="{% url 'resolver_autorizacion_lozai' maquina.id 0 %}"
+            data-id="{{ autorizacion_pendiente.id|default:'' }}"
+            data-herramienta="{{ autorizacion_pendiente.herramienta|default:'' }}"
+            data-riesgo="{{ autorizacion_pendiente.nivel_riesgo|default:'' }}"
+            data-vencimiento="{{ autorizacion_pendiente.fecha_vencimiento|date:'c' }}"
+            {% if not autorizacion_pendiente %}hidden{% endif %}>
+
+            <div class="autorizacion-encabezado">
+
+                <i class="bi bi-shield-exclamation"></i>
+
+                <h3>Autorización requerida</h3>
+
+                <span id="autorizacion-riesgo"
+                      class="autorizacion-riesgo">
+                </span>
+
+            </div>
+
+            <p>
+                LozAI solicita permiso para ejecutar una operación
+                sobre la máquina seleccionada.
+            </p>
+
+            <div class="autorizacion-datos">
+
+                <p>
+                    <strong>Herramienta:</strong>
+                    <span id="autorizacion-herramienta"></span>
+                </p>
+
+                <p>
+                    <strong>Máquina:</strong>
+                    {{ maquina.nombre }} — {{ maquina.ip }}
+                </p>
+
+                <p>
+                    <strong>Vencimiento:</strong>
+                    <span id="autorizacion-vencimiento"></span>
+                </p>
+
+            </div>
+
+            <p id="autorizacion-aviso">
+                La operación no se ejecutará sin tu autorización.
+            </p>
+
+            <p id="autorizacion-estado" aria-live="polite"></p>
+
+            <div class="autorizacion-botones">
+
+                <button type="button"
+                        id="confirmar-autorizacion"
+                        class="btn-confirmar">
+
+                    <i class="bi bi-check-circle"></i>
+                    Confirmar
+
+                </button>
+
+                <button type="button"
+                        id="cancelar-autorizacion"
+                        class="btn-cancelar">
+
+                    <i class="bi bi-x-circle"></i>
+                    Cancelar
+
+                </button>
+
+            </div>
+
+        </section>
+
+        <form method="post"
+              class="chat-form"
+              data-url="{% url 'enviar_mensaje_lozai' maquina.id %}">
+
             {% csrf_token %}
+
             <textarea name="mensaje"
-                    rows="2"
-                    placeholder="Escribe tu consulta tecnica..."
-                    required></textarea>
+                      rows="2"
+                      placeholder="Escribe tu consulta tecnica..."
+                      required></textarea>
+
             <button type="submit">
                 Enviar <i class="bi bi-send"></i>
             </button>
+
         </form>
+
     </section>
 
 </div>
 {% endblock %}
+
 {% block extra_js %}
-    <script src="{% static 'js/chat.js' %}"></script>
+<script src="{% static 'js/chat.js' %}"></script>
 {% endblock %}
