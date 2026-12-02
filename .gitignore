@@ -28,3 +28,5 @@ lozai_db
 # Sistema operativo
 .DS_Store
 Thumbs.db
+# Certificados del agente
+/agent/certs/
