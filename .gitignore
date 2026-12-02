@@ -30,3 +30,12 @@ lozai_db
 Thumbs.db
 # Certificados del agente
 /agent/certs/
+
+# PyInstaller
+/agent/build/
+/agent/dist/
+/agent/*.spec
+
+# LozAI Agent
+/agent/certs/
+/agent/venv/

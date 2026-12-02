@@ -1,6 +1,8 @@
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, messagebox
 from red import obtener_ip, obtener_ips
+from configuracion import preparar_configuracion
+from servidor import ServidorAgent
 
 class LozAIAgent:
 
@@ -9,15 +11,23 @@ class LozAIAgent:
         self.ventana = ventana
 
         self.ventana.title("LozAI Agent")
-        self.ventana.geometry("450x330")
+        self.ventana.geometry("450x420")
         self.ventana.resizable(False, False)
 
         self.ip = tk.StringVar()
         self.estado = tk.StringVar(value="Detenido")
 
+        self.servidor = ServidorAgent()
+        self.cerrando = False
+
         self.crear_interfaz()
         self.actualizar_red()
+        self.actualizar_estado()
 
+        self.ventana.protocol(
+            "WM_DELETE_WINDOW",
+            self.cerrar
+        )
 
     def crear_interfaz(self):
 
@@ -48,11 +58,13 @@ class LozAIAgent:
 
         self.selector_ip.pack(fill="x", pady=5)
 
-        ttk.Button(
+        self.boton_actualizar = ttk.Button(
             contenedor,
             text="Actualizar direcciones IP",
             command=self.actualizar_red
-        ).pack(fill="x", pady=5)
+        )
+
+        self.boton_actualizar.pack(fill="x", pady=5)
 
         ttk.Label(
             contenedor,
@@ -71,24 +83,113 @@ class LozAIAgent:
 
         ttk.Label(
             contenedor,
-            textvariable=self.estado
-        ).pack()
+            textvariable=self.estado,
+            font=("Segoe UI", 11, "bold")
+        ).pack(pady=5)
 
+        self.boton_iniciar = ttk.Button(
+            contenedor,
+            text="Iniciar agente",
+            command=self.iniciar
+        )
+
+        self.boton_iniciar.pack(fill="x", pady=5)
+
+        self.boton_detener = ttk.Button(
+            contenedor,
+            text="Detener agente",
+            command=self.detener,
+            state="disabled"
+        )
+
+        self.boton_detener.pack(fill="x", pady=5)
 
     def actualizar_red(self):
 
         ips = obtener_ips()
-        ip_actual = obtener_ip()
 
         self.selector_ip["values"] = ips
 
-        if ip_actual:
-            self.ip.set(ip_actual)
-            self.estado.set("Detenido - Red detectada")
-        else:
-            self.ip.set("")
-            self.estado.set("Sin conexión de red")
+        self.ip.set(obtener_ip() or "")
 
+    def iniciar(self):
+
+        if not self.ip.get():
+            messagebox.showwarning(
+                "LozAI Agent",
+                "No hay una dirección IP disponible."
+            )
+            return
+
+        try:
+
+            configuracion = preparar_configuracion(
+                self.ip.get()
+            )
+
+            self.servidor.iniciar(configuracion)
+
+        except Exception as error:
+
+            messagebox.showerror(
+                "Error al iniciar",
+                str(error)
+            )
+
+    def detener(self):
+
+        self.servidor.detener()
+
+    def actualizar_estado(self):
+
+        estado = self.servidor.obtener_estado()
+
+        self.estado.set(estado)
+
+        ocupado = (
+            self.servidor.hilo is not None
+            and self.servidor.hilo.is_alive()
+        )
+
+        self.boton_iniciar.config(
+            state="disabled" if ocupado or self.cerrando else "normal"
+        )
+
+        self.boton_detener.config(
+            state="normal" if ocupado and estado != "Deteniendo"
+            and not self.cerrando else "disabled"
+        )
+
+        self.selector_ip.config(
+            state="disabled" if ocupado or self.cerrando else "readonly"
+        )
+
+        self.boton_actualizar.config(
+            state="disabled" if ocupado or self.cerrando else "normal"
+        )
+
+        if estado == "Error":
+            self.estado.set(
+                f"Error: {self.servidor.error}"
+            )
+
+        elif estado == "Detenido" and not self.ip.get():
+            self.estado.set("Sin dirección IP disponible")
+
+        if self.cerrando and not ocupado:
+            self.ventana.destroy()
+            return
+
+        self.ventana.after(
+            500,
+            self.actualizar_estado
+        )
+
+    def cerrar(self):
+
+        self.cerrando = True
+
+        self.servidor.detener()
 
 if __name__ == "__main__":
 
