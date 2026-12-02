@@ -7,6 +7,8 @@ class PingTool(Tool):
     nombre = "ping"
     descripcion = "Comprueba la conectividad con una máquina."
 
+    nivel_riesgo = Tool.RIESGO_BAJO
+
     def ejecutar(self, maquina):
         try:
             comando = ["ping", "-n", "4", maquina.ip]

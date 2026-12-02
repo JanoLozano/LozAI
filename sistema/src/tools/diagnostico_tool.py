@@ -14,6 +14,8 @@ class DiagnosticoTool(Tool):
         "remota mediante LozAI Agent."
     )
 
+    nivel_riesgo = Tool.RIESGO_BAJO
+    
     def ejecutar(self, maquina):
 
         if not maquina.activo:
