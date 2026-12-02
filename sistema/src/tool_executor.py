@@ -3,6 +3,8 @@ from django.core.exceptions import ValidationError
 from sistema.src.tools.tool import Tool
 from sistema.src.tools.ping_tool import PingTool
 from sistema.src.tools.diagnostico_tool import DiagnosticoTool
+from sistema.src.tools.flush_dns_tool import FlushDNSTool
+from sistema.src.tools.restart_spooler_tool import RestartSpoolerTool
 
 
 class AutorizacionRequerida(Exception):
@@ -23,6 +25,8 @@ class ToolExecutor:
         tools = [
             PingTool(),
             DiagnosticoTool(),
+            FlushDNSTool(),
+            RestartSpoolerTool(),
         ]
 
         self.herramientas = {
@@ -31,7 +35,6 @@ class ToolExecutor:
         }
 
         self.ejecuciones_realizadas = 0
-
         self.solicitar_autorizacion = None
 
     def ejecutar(self, nombre_herramienta, maquina):
