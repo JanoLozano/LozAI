@@ -1,6 +1,19 @@
+from django.core.exceptions import ValidationError
+
 from sistema.src.tools.tool import Tool
 from sistema.src.tools.ping_tool import PingTool
 from sistema.src.tools.diagnostico_tool import DiagnosticoTool
+
+
+class AutorizacionRequerida(Exception):
+
+    def __init__(self, autorizacion):
+
+        self.autorizacion = autorizacion
+
+        super().__init__(
+            "La herramienta requiere autorización."
+        )
 
 
 class ToolExecutor:
@@ -19,6 +32,8 @@ class ToolExecutor:
 
         self.ejecuciones_realizadas = 0
 
+        self.solicitar_autorizacion = None
+
     def ejecutar(self, nombre_herramienta, maquina):
 
         herramienta = self.herramientas.get(
@@ -26,6 +41,7 @@ class ToolExecutor:
         )
 
         if not herramienta:
+
             return "Herramienta no encontrada."
 
         if herramienta.nivel_riesgo not in (
@@ -33,16 +49,32 @@ class ToolExecutor:
             Tool.RIESGO_MEDIO,
             Tool.RIESGO_ALTO
         ):
+
             return (
                 "La herramienta no tiene un nivel "
                 "de riesgo válido."
             )
 
         if herramienta.nivel_riesgo != Tool.RIESGO_BAJO:
-            return (
-                "La herramienta requiere autorización "
-                "del técnico antes de ejecutarse."
-            )
+
+            if self.solicitar_autorizacion is None:
+
+                return (
+                    "La herramienta requiere autorización "
+                    "del técnico antes de ejecutarse."
+                )
+
+            try:
+
+                autorizacion = self.solicitar_autorizacion(
+                    nombre_herramienta
+                )
+
+            except ValidationError as error:
+
+                return " ".join(error.messages)
+
+            raise AutorizacionRequerida(autorizacion)
 
         self.ejecuciones_realizadas += 1
 

@@ -1,17 +1,22 @@
 from unittest.mock import patch
+
 from django.test import TestCase
 from django.utils import timezone
+
 from sistema.models import (
     Usuario,
     Maquina,
     Sesion,
     MensajeSesion
 )
+
 from sistema.controllers.lozai_controller import obtener_contexto_chat
+
 
 class SesionesLozAITests(TestCase):
 
     def setUp(self):
+
         self.tecnico = Usuario.objects.create(
             nombre="Tecnico Prueba",
             email="tecnico_prueba@lozai.test",
@@ -32,7 +37,18 @@ class SesionesLozAITests(TestCase):
         sesion_web["usuario_rol"] = "tecnico"
         sesion_web.save()
 
+    def configurar_servicio_simulado(self, MockService, respuesta):
+
+        servicio = MockService.return_value
+
+        servicio.responder.return_value = respuesta
+        servicio.ultimo_proveedor = "Gemini"
+        servicio.autorizacion_pendiente = None
+
+        return servicio
+
     def test_reutiliza_sesion_abierta(self):
+
         request = self.client.get(
             f"/maquinas/{self.maquina.id}/chat/"
         ).wsgi_request
@@ -48,6 +64,7 @@ class SesionesLozAITests(TestCase):
         )
 
         self.assertEqual(primera.id, segunda.id)
+
         self.assertEqual(
             Sesion.objects.filter(
                 usuario=self.tecnico,
@@ -58,6 +75,7 @@ class SesionesLozAITests(TestCase):
         )
 
     def test_cerrar_y_crear_nueva_sesion(self):
+
         primera = Sesion.objects.create(
             usuario=self.tecnico,
             maquina=self.maquina
@@ -90,6 +108,7 @@ class SesionesLozAITests(TestCase):
         "sistema.controllers.lozai_controller.LozAIService"
     )
     def test_envia_historial_a_la_ia(self, MockService):
+
         sesion = Sesion.objects.create(
             usuario=self.tecnico,
             maquina=self.maquina
@@ -107,10 +126,10 @@ class SesionesLozAITests(TestCase):
             contenido="Hola Juan."
         )
 
-        MockService.return_value.responder.return_value = (
+        servicio = self.configurar_servicio_simulado(
+            MockService,
             "Estás revisando una computadora."
         )
-        MockService.return_value.ultimo_proveedor = "Gemini"
 
         respuesta = self.client.post(
             f"/maquinas/{self.maquina.id}/chat/enviar/",
@@ -119,9 +138,7 @@ class SesionesLozAITests(TestCase):
 
         self.assertEqual(respuesta.status_code, 200)
 
-        argumentos = (
-            MockService.return_value.responder.call_args.kwargs
-        )
+        argumentos = servicio.responder.call_args.kwargs
 
         self.assertEqual(
             argumentos["historial"],
@@ -136,10 +153,25 @@ class SesionesLozAITests(TestCase):
             "¿Qué estoy revisando?"
         )
 
+        self.assertEqual(
+            argumentos["sesion_id"],
+            sesion.id
+        )
+
+        self.assertEqual(
+            argumentos["tecnico_id"],
+            self.tecnico.id
+        )
+
+        self.assertIsNone(
+            respuesta.json()["autorizacion"]
+        )
+
     @patch(
         "sistema.controllers.lozai_controller.LozAIService"
     )
     def test_no_mezcla_sesiones(self, MockService):
+
         sesion_anterior = Sesion.objects.create(
             usuario=self.tecnico,
             maquina=self.maquina,
@@ -152,10 +184,10 @@ class SesionesLozAITests(TestCase):
             contenido="Dato de la sesión anterior."
         )
 
-        MockService.return_value.responder.return_value = (
+        servicio = self.configurar_servicio_simulado(
+            MockService,
             "Hola, ¿en qué puedo ayudarte?"
         )
-        MockService.return_value.ultimo_proveedor = "Gemini"
 
         respuesta = self.client.post(
             f"/maquinas/{self.maquina.id}/chat/enviar/",
@@ -164,9 +196,7 @@ class SesionesLozAITests(TestCase):
 
         self.assertEqual(respuesta.status_code, 200)
 
-        argumentos = (
-            MockService.return_value.responder.call_args.kwargs
-        )
+        argumentos = servicio.responder.call_args.kwargs
 
         self.assertEqual(
             argumentos["historial"],
@@ -179,4 +209,8 @@ class SesionesLozAITests(TestCase):
                 maquina=self.maquina
             ).count(),
             2
+        )
+
+        self.assertIsNone(
+            respuesta.json()["autorizacion"]
         )
