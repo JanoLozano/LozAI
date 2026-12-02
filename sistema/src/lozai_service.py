@@ -17,6 +17,7 @@ class LozAIService:
 
     def responder(self, maquina, mensaje, historial=None):
         self.ultimo_proveedor = None
+        self.tool_executor.ejecuciones_realizadas = 0
 
         try:
             gemini = GeminiProvider()
