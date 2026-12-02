@@ -28,3 +28,9 @@ lozai_db
 # Sistema operativo
 .DS_Store
 Thumbs.db
+
+# LozAI Agent
+/agent/certs/
+/agent/build/
+/agent/dist/
+/agent/*.spec
