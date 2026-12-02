@@ -63,9 +63,8 @@ REGLAS:
 - No inventes información sobre la máquina.
 - Para comprobar conectividad, utilizá ping.
 - Para obtener datos de rendimiento, utilizá diagnostico.
-- El diagnóstico de rendimiento se ejecuta en el servidor
-  donde funciona Django, no en la máquina remota.
-- No confundas datos del servidor con datos de la máquina.
+- El diagnóstico se realiza en la máquina remota mediante LozAI Agent.
+- Si el agente no responde, informá el error sin inventar datos.
 - No ejecutes herramientas para saludos o consultas generales.
 - Solicitá únicamente las herramientas necesarias.
 - No afirmes haber ejecutado pruebas que no realizaste.
