@@ -89,7 +89,30 @@
                     Inactiva
                 </option>
             </select>
+            <label for="token_agente">Token del agente</label>
+                <input
+                    type="password"
+                    id="token_agente"
+                    name="token_agente"
+                    maxlength="64"
+                    autocomplete="new-password"
+                >
 
+                <label for="certificado_agente">Certificado público</label>
+                    <textarea
+                        id="certificado_agente"
+                        name="certificado_agente"
+                        rows="5"
+                        maxlength="10000"
+                        placeholder="Ingresar certificado público del agente LozAI"
+                    ></textarea>
+
+                {% if maquina.token_agente_cifrado and maquina.certificado_agente %}
+                    <small>
+                        Agente configurado. Dejá ambos campos vacíos
+                        para conservar las credenciales actuales.
+                    </small>
+                {% endif %}
             <div class="form-actions">
                 <a href="{% url 'listar_maquinas' %}">
                     Cancelar

@@ -1,70 +1,98 @@
-import platform
-import psutil
-from datetime import datetime
+import ssl
+import json
+import ipaddress
+from http.client import HTTPSConnection, HTTPException
+from cryptography.fernet import InvalidToken
 from .tool import Tool
 
 class DiagnosticoTool(Tool):
 
     nombre = "diagnostico"
-    descripcion = "Obtiene información de rendimiento del equipo."
+
+    descripcion = (
+        "Obtiene información de rendimiento de la máquina "
+        "remota mediante LozAI Agent."
+    )
 
     def ejecutar(self, maquina):
+
+        if not maquina.activo:
+            return "La máquina está deshabilitada."
+
+        if not maquina.token_agente_cifrado or not maquina.certificado_agente:
+            return "La máquina no tiene un agente configurado."
+
         try:
-            memoria = psutil.virtual_memory()
-            disco = psutil.disk_usage("/")
-            bateria = psutil.sensors_battery()
 
-            lineas = [
-                f"Diagnóstico de rendimiento - {maquina.nombre}",
-                "",
-                "=== Datos registrados en el sistema ===",
-                f"IP registrada: {maquina.ip}",
-                f"Estado declarado: {maquina.estado}",
-                f"Registro activo: {'sí' if maquina.activo else 'no'}",
-                "",
-                "=== Sistema operativo ===",
-                f"Sistema: {platform.system()}",
-                f"Versión: {platform.version()}",
-                f"Arquitectura: {platform.machine()}",
-                "",
-                "=== CPU ===",
-                f"Uso actual: {psutil.cpu_percent(interval=1)}%",
-                f"Núcleos físicos: {psutil.cpu_count(logical=False)}",
-                f"Núcleos lógicos: {psutil.cpu_count(logical=True)}",
-                "",
-                "=== Memoria RAM ===",
-                f"Total: {self._gb(memoria.total)} GB",
-                f"Disponible: {self._gb(memoria.available)} GB",
-                f"Usada: {self._gb(memoria.used)} GB",
-                f"Porcentaje de uso: {memoria.percent}%",
-                "",
-                "=== Disco principal ===",
-                f"Total: {self._gb(disco.total)} GB",
-                f"Usado: {self._gb(disco.used)} GB",
-                f"Libre: {self._gb(disco.free)} GB",
-                f"Porcentaje de uso: {disco.percent}%",
-                "",
-                "=== Procesos ===",
-                f"Cantidad de procesos activos: {len(psutil.pids())}",
-                "",
-                "=== Batería ===",
-                self._formatear_bateria(bateria),
-                "",
-                "=== Fecha del diagnóstico ===",
-                datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
-            ]
+            token = maquina.obtener_token_agente()
 
-            return "\n".join(lineas)
+            ip = str(ipaddress.ip_address(maquina.ip))
 
-        except Exception as error:
-            return f"Error al obtener diagnóstico de rendimiento: {error}"
+            contexto = ssl.create_default_context(
+                cadata=maquina.certificado_agente
+            )
 
-    def _gb(self, bytes_valor):
-        return round(bytes_valor / (1024 ** 3), 2)
+            conexion = HTTPSConnection(
+                host=ip,
+                port=8765,
+                context=contexto,
+                timeout=10
+            )
 
-    def _formatear_bateria(self, bateria):
-        if bateria is None:
-            return "No disponible o equipo sin batería."
+            try:
 
-        estado_carga = "conectada" if bateria.power_plugged else "desconectada"
-        return f"Carga: {bateria.percent}% - Corriente: {estado_carga}"
+                conexion.request(
+                    "GET",
+                    "/diagnostico",
+                    headers={
+                        "Authorization": f"Bearer {token}"
+                    }
+                )
+
+                respuesta = conexion.getresponse()
+
+                if respuesta.status == 401:
+                    return "El agente rechazó el token de autenticación."
+
+                if respuesta.status != 200:
+                    return f"El agente respondió con error HTTP {respuesta.status}."
+
+                contenido = respuesta.read(65537)
+
+                if len(contenido) > 65536:
+                    return "La respuesta del agente es demasiado extensa."
+
+                datos = json.loads(contenido)
+
+                if not isinstance(datos, dict):
+                    return "El agente devolvió un diagnóstico inválido."
+
+                return (
+                    f"Diagnóstico remoto - {maquina.nombre}\n"
+                    f"IP: {maquina.ip}\n\n"
+                    + json.dumps(datos, indent=4, ensure_ascii=False)
+                )
+
+            finally:
+
+                conexion.close()
+
+        except ssl.SSLError:
+
+            return "No se pudo verificar el certificado HTTPS del agente."
+
+        except TimeoutError:
+
+            return "El agente no respondió dentro del tiempo esperado."
+
+        except (InvalidToken, KeyError):
+
+            return "No se pudo recuperar el token del agente."
+
+        except ValueError:
+
+            return "La configuración o respuesta del agente no es válida."
+
+        except (OSError, HTTPException):
+
+            return "No se pudo establecer comunicación con el agente."

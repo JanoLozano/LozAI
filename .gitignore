@@ -31,6 +31,7 @@ Thumbs.db
 
 # LozAI Agent
 /agent/certs/
+/agent/venv/
 /agent/build/
 /agent/dist/
 /agent/*.spec
